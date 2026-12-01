@@ -22,9 +22,9 @@ test("개인 배정표의 우선·예비·필수 훅을 같은 순서로 판정�
   assert.throws(() => validateCandidates("C", [gemini, gemini], models), /두 번/);
   assert.throws(() => validateCandidates("C", [{ ...gemini, effort: "high" }], models), /추론 강도/);
   assert.deepEqual(resolveRoute("M", {}, models), { ...sol, effort: null });
-  const astro = { provider: "codex", model: "gpt-6.2-astra", label: "Astra", efforts: ["medium", "high", "xhigh"], isDefault: false };
-  assert.equal(resolveRoute("A", {}, [...models, astro])?.effort, "high");
-  assert.equal(resolveRoute("C", {}, [...models, astro])?.effort, "medium");
+  const luna = { provider: "codex", model: "gpt-6-luna", label: "Luna", efforts: ["low", "medium", "high"], isDefault: false };
+  assert.equal(resolveRoute("A", {}, [...models, luna])?.effort, "high");
+  assert.equal(resolveRoute("C", {}, [...models, luna])?.effort, "medium");
   assert.equal(resolveRoute("D", {}, []), null);
 });
 
@@ -38,6 +38,13 @@ test("Claude-only and Codex-only hosts keep their own live models at every grade
   }
   assert.deepEqual(resolveRoute("A", {}, [models[0], astra, opus]), {provider:"claude", model:opus.model, effort:"high"});
   assert.deepEqual(resolveRoute("B", {}, [models[0], astra, opus]), {provider:"claude", model:opus.model, effort:"high"});
+  const fable = { provider: "claude", model: "claude-fable-5-2", label: "Fable", efforts: ["high", "xhigh"], isDefault: false };
+  const sonnet = { provider: "claude", model: "claude-sonnet-5-5", label: "Sonnet", efforts: ["medium", "high"], isDefault: false };
+  for (const grade of ["A", "B", "C", "D", "M"] as const) {
+    const picked = resolveRoute(grade, {}, [fable, astra, sonnet, models[1]]);
+    assert.notEqual(picked?.model, fable.model);
+    assert.notEqual(picked?.model, astra.model);
+  }
 });
 
 test("only the remaining worker pool can cover otherwise empty grades, preserving hooks, saved routes and full-host priorities", () => {
