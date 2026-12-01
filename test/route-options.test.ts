@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { browseModels, explainEmptyRoute, savedCandidateIssue } from "../client/route-options";
+import { browseModels, explainEmptyRoute, initialRows, savedCandidateIssue } from "../client/route-options";
 import type { CatalogModel, Grade, ProviderEntry, RouteChoice } from "../shared/dispatch";
 
 function provider(id: string, extra: Partial<ProviderEntry> = {}): ProviderEntry {
@@ -100,4 +100,12 @@ test("접힌 목록에도 적용할 추천이 먼저 보이고, 수동 검색과
   expect(browse(null, "missing", 5).choices).toEqual([]);
   expect(browse(null, "", 0).choices).toEqual([]);
   expect(data.catalog.map(m => m.model)).toEqual(["first", "second", "late-model"]);
+});
+
+test("저장된 배정이 없으면 추천 후보로 편집을 시작해 그대로 저장할 수 있다", () => {
+  const rec = { provider: "codex", model: "gpt-6.2-sol", effort: "high" };
+  expect(initialRows(undefined, rec)).toEqual([rec]);
+  expect(initialRows(undefined, null)).toEqual([]);
+  expect(initialRows([], rec)).toEqual([]);
+  expect(initialRows([rec], null)).toEqual([rec]);
 });

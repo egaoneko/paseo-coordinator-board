@@ -92,3 +92,8 @@ export function browseModels(data: ModelDirectory, grade: Grade, providerId: str
   }
   return { providers, active, count, choices, hint };
 }
+
+// Seed the editor with the recommended route so it can be saved as-is when nothing is saved yet.
+export function initialRows(saved: RouteChoice[] | undefined, recommended: RouteChoice | null): RouteChoice[] {
+  return saved ?? (recommended ? [recommended] : []);
+}

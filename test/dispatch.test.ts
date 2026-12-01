@@ -21,10 +21,10 @@ test("개인 배정표의 우선·예비·필수 훅을 같은 순서로 판정�
   for (const grade of ["A", "B", "M"] as const) assert.throws(() => validateCandidates(grade, [gemini], models), /등급/);
   assert.throws(() => validateCandidates("C", [gemini, gemini], models), /두 번/);
   assert.throws(() => validateCandidates("C", [{ ...gemini, effort: "high" }], models), /추론 강도/);
-  assert.deepEqual(resolveRoute("M", {}, models), sol);
-  const astro = { provider: "codex", model: "gpt-6.2-astra", label: "Astra", efforts: ["high", "xhigh"], isDefault: false };
-  assert.equal(resolveRoute("A", {}, [...models, astro])?.effort, "xhigh");
-  assert.equal(resolveRoute("B", {}, [...models, astro])?.effort, "high");
+  assert.deepEqual(resolveRoute("M", {}, models), { ...sol, effort: null });
+  const astro = { provider: "codex", model: "gpt-6.2-astra", label: "Astra", efforts: ["medium", "high", "xhigh"], isDefault: false };
+  assert.equal(resolveRoute("A", {}, [...models, astro])?.effort, "high");
+  assert.equal(resolveRoute("C", {}, [...models, astro])?.effort, "medium");
   assert.equal(resolveRoute("D", {}, []), null);
 });
 
@@ -36,8 +36,8 @@ test("Claude-only and Codex-only hosts keep their own live models at every grade
     assert.equal(resolveRoute(grade, {}, [astra, models[1]])?.provider, "codex");
     assert.equal(resolveRoute(grade, {}, []), null);
   }
-  assert.deepEqual(resolveRoute("A", {}, [models[0], astra, opus]), {provider:"claude", model:opus.model, effort:"max"});
-  assert.deepEqual(resolveRoute("B", {}, [models[0], astra, opus]), {provider:"claude", model:opus.model, effort:"xhigh"});
+  assert.deepEqual(resolveRoute("A", {}, [models[0], astra, opus]), {provider:"claude", model:opus.model, effort:"high"});
+  assert.deepEqual(resolveRoute("B", {}, [models[0], astra, opus]), {provider:"claude", model:opus.model, effort:"high"});
 });
 
 test("only the remaining worker pool can cover otherwise empty grades, preserving hooks, saved routes and full-host priorities", () => {
@@ -238,4 +238,17 @@ test("일부 모델 목록 장애는 다른 실행기를 막지 않고 전체 �
   assert.deepEqual((await readCatalog(sdk)).map(m => m.provider), ["codex"]);
   daemon.listProviderModels = async () => { throw new Error("synthetic account diagnostic"); };
   await assert.rejects(readCatalog(sdk), /연결을 확인/);
+});
+
+test("Antigravity 모델을 C·D·M 추천 맨 앞에 두고 A·B에는 쓰지 않는다", () => {
+  const ag = (model: string, efforts: string[]): CatalogModel => ({ provider: "antigravity", model, label: model, efforts, isDefault: false,
+    coordinatorMode: { id: "full-access", label: "Full access" } });
+  const catalog = [...models, ag("gemini-4-neon", ["low", "medium", "high"]), ag("gemini-4-hydrogen", ["low", "high"]), ag("gemini-pro-orchestrator", [])];
+  assert.deepEqual(resolveRoute("C", {}, catalog), { provider: "antigravity", model: "gemini-4-neon", effort: "medium" });
+  assert.deepEqual(resolveRoute("D", {}, catalog), { provider: "antigravity", model: "gemini-4-hydrogen", effort: "low" });
+  // M stays on Claude/Codex while either supports a coordinator mode; Antigravity covers hosts without them.
+  assert.equal(resolveRoute("M", {}, catalog)?.provider, "codex");
+  assert.deepEqual(resolveRoute("M", {}, catalog.filter(m => m.provider === "antigravity")), { provider: "antigravity", model: "gemini-pro-orchestrator", effort: null });
+  assert.equal(resolveRoute("A", {}, catalog)?.provider, "codex");
+  assert.equal(resolveRoute("B", {}, catalog)?.provider, "codex");
 });
