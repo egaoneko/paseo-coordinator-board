@@ -76,11 +76,12 @@ export function sameRoute(a: RouteChoice, b: RouteChoice) {
 
 type Recommendation = [provider: string, model: string, effort: string];
 const recommendations: Record<Grade, Recommendation[]> = {
-  A: [["claude", "claude-fable-5-2", "high"], ["codex", "gpt-6.2-sol", "high"], ["claude", "claude-opus-5-5", "high"]],
-  B: [["codex", "gpt-6.2-sol", "high"], ["claude", "claude-fable-5-2", "high"], ["claude", "claude-sonnet-5-5", "high"]],
-  C: [["antigravity", "gemini-4-neon", "medium"], ["codex", "gpt-6.2-astra", "medium"], ["claude", "claude-sonnet-5-5", "medium"]],
+  // Fable and Astra drain weekly quota too fast to recommend. Pick them by hand when stuck.
+  A: [["claude", "claude-opus-5-5", "high"], ["codex", "gpt-6.2-sol", "high"], ["claude", "claude-sonnet-5-5", "high"]],
+  B: [["codex", "gpt-6.2-sol", "high"], ["claude", "claude-sonnet-5-5", "high"]],
+  C: [["antigravity", "gemini-4-neon", "medium"], ["claude", "claude-sonnet-5-5", "medium"], ["codex", "gpt-6-luna", "medium"]],
   D: [["antigravity", "gemini-4-hydrogen", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "low"]],
-  M: [["antigravity", "gemini-pro-orchestrator", "low"], ["codex", "gpt-6.2-astra", "low"], ["claude", "claude-haiku-5-5", "low"]],
+  M: [["antigravity", "gemini-pro-orchestrator", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "low"]],
 };
 
 function available(choice: RouteChoice, catalog: CatalogModel[]) {
