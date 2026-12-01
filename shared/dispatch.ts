@@ -78,9 +78,9 @@ type Recommendation = [provider: string, model: string, effort: string];
 const recommendations: Record<Grade, Recommendation[]> = {
   A: [["claude", "claude-fable-5-2", "high"], ["codex", "gpt-6.2-sol", "high"], ["claude", "claude-opus-5-5", "high"]],
   B: [["codex", "gpt-6.2-sol", "high"], ["claude", "claude-fable-5-2", "high"], ["claude", "claude-sonnet-5-5", "high"]],
-  C: [["codex", "gpt-6.2-astra", "medium"], ["claude", "claude-sonnet-5-5", "medium"]],
-  D: [["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "low"]],
-  M: [["codex", "gpt-6.2-astra", "low"], ["claude", "claude-haiku-5-5", "low"]],
+  C: [["antigravity", "gemini-4-neon", "medium"], ["codex", "gpt-6.2-astra", "medium"], ["claude", "claude-sonnet-5-5", "medium"]],
+  D: [["antigravity", "gemini-4-hydrogen", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "low"]],
+  M: [["antigravity", "gemini-pro-orchestrator", "low"], ["codex", "gpt-6.2-astra", "low"], ["claude", "claude-haiku-5-5", "low"]],
 };
 
 function available(choice: RouteChoice, catalog: CatalogModel[]) {

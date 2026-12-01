@@ -239,3 +239,16 @@ test("일부 모델 목록 장애는 다른 실행기를 막지 않고 전체 �
   daemon.listProviderModels = async () => { throw new Error("synthetic account diagnostic"); };
   await assert.rejects(readCatalog(sdk), /연결을 확인/);
 });
+
+test("Antigravity 모델을 C·D·M 추천 맨 앞에 두고 A·B에는 쓰지 않는다", () => {
+  const ag = (model: string, efforts: string[]): CatalogModel => ({ provider: "antigravity", model, label: model, efforts, isDefault: false,
+    coordinatorMode: { id: "full-access", label: "Full access" } });
+  const catalog = [...models, ag("gemini-4-neon", ["low", "medium", "high"]), ag("gemini-4-hydrogen", ["low", "high"]), ag("gemini-pro-orchestrator", [])];
+  assert.deepEqual(resolveRoute("C", {}, catalog), { provider: "antigravity", model: "gemini-4-neon", effort: "medium" });
+  assert.deepEqual(resolveRoute("D", {}, catalog), { provider: "antigravity", model: "gemini-4-hydrogen", effort: "low" });
+  // M stays on Claude/Codex while either supports a coordinator mode; Antigravity covers hosts without them.
+  assert.equal(resolveRoute("M", {}, catalog)?.provider, "codex");
+  assert.deepEqual(resolveRoute("M", {}, catalog.filter(m => m.provider === "antigravity")), { provider: "antigravity", model: "gemini-pro-orchestrator", effort: null });
+  assert.equal(resolveRoute("A", {}, catalog)?.provider, "codex");
+  assert.equal(resolveRoute("B", {}, catalog)?.provider, "codex");
+});
