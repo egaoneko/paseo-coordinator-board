@@ -10,7 +10,7 @@ import {
 } from "../shared/dispatch";
 import type { Operations } from "../shared/operations";
 import { Button, type Theme } from "./controls";
-import { browseModels, explainEmptyRoute, koreanText, savedCandidateIssue } from "./route-options";
+import { browseModels, explainEmptyRoute, initialRows, koreanText, savedCandidateIssue } from "./route-options";
 
 function gradeName(grade: Grade, t: Translate) {
   const names = {
@@ -57,13 +57,13 @@ export function RouteEditor({ data, theme, busy, save }: Props) {
 }
 function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grade }) {
   const { t } = useBoardLanguage();
-  const [rows, setRows] = useState<RouteChoice[]>(data.routing[grade] ?? []);
+  const route = resolveRoute(grade, data.routing, data.catalog, false, data.usageRouting ? data.usage : undefined);
+  const [rows, setRows] = useState<RouteChoice[]>(() => initialRows(data.routing[grade], route));
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(6);
   const [provider, setProvider] = useState<string | null>(null);
   const [edit, setSelection] = useState<RouteChoice | null>(null);
   const color = theme.colors.foreground;
-  const route = resolveRoute(grade, data.routing, data.catalog, false, data.usageRouting ? data.usage : undefined);
   const saved = data.routing[grade]?.length;
   const browser = browseModels(data, grade, provider, query, limit, t, route);
   const editAvailable = edit && data.catalog.some(m => m.provider === edit.provider && m.model === edit.model &&
