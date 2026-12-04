@@ -247,15 +247,23 @@ test("일부 모델 목록 장애는 다른 실행기를 막지 않고 전체 �
   await assert.rejects(readCatalog(sdk), /연결을 확인/);
 });
 
-test("Antigravity 모델을 C·D·M 추천 맨 앞에 두고 A·B에는 쓰지 않는다", () => {
+test("등급별 추천은 저렴한 모델을 우선하며 사용 가능한 예비 후보로 전환한다", () => {
   const ag = (model: string, efforts: string[]): CatalogModel => ({ provider: "antigravity", model, label: model, efforts, isDefault: false,
     coordinatorMode: { id: "full-access", label: "Full access" } });
-  const catalog = [...models, ag("gemini-4-neon", ["low", "medium", "high"]), ag("gemini-4-hydrogen", ["low", "high"]), ag("gemini-pro-orchestrator", [])];
-  assert.deepEqual(resolveRoute("C", {}, catalog), { provider: "antigravity", model: "gemini-4-neon", effort: "medium" });
-  assert.deepEqual(resolveRoute("D", {}, catalog), { provider: "antigravity", model: "gemini-4-hydrogen", effort: "low" });
+  const sonnet = { provider: "claude", model: "claude-sonnet-5-5", label: "Sonnet", efforts: ["medium", "high"], isDefault: false };
+  const terra = { provider: "codex", model: "gpt-6.1-terra", label: "Terra", efforts: ["medium", "high"], isDefault: false };
+  const luna = { provider: "codex", model: "gpt-6-luna", label: "Luna", efforts: ["low", "medium"], isDefault: false };
+  const catalog = [...models, sonnet, terra, luna, ag("gemini-pro-orchestrator-neon", []), ag("gemini-4-hydrogen", ["low", "high"]), ag("gemini-pro-orchestrator", [])];
+  assert.deepEqual(resolveRoute("A", {}, catalog), { provider: "claude", model: sonnet.model, effort: "medium" });
+  assert.deepEqual(resolveRoute("B", {}, catalog), { provider: "codex", model: terra.model, effort: "medium" });
+  assert.deepEqual(resolveRoute("C", {}, catalog), { provider: "antigravity", model: "gemini-pro-orchestrator-neon", effort: null });
+  assert.deepEqual(resolveRoute("D", {}, catalog), { provider: "codex", model: luna.model, effort: "low" });
+  assert.deepEqual(resolveRoute("A", {}, catalog.filter(m => m !== sonnet)), { provider: "codex", model: terra.model, effort: "medium" });
+  assert.deepEqual(resolveRoute("B", {}, catalog.filter(m => m !== terra)), { provider: "claude", model: sonnet.model, effort: "medium" });
+  assert.deepEqual(resolveRoute("C", {}, catalog.filter(m => m.provider !== "antigravity")), { provider: "codex", model: luna.model, effort: "medium" });
+  assert.deepEqual(resolveRoute("D", {}, catalog.filter(m => m !== luna)), { provider: "antigravity", model: "gemini-4-hydrogen", effort: "low" });
   // M stays on Claude/Codex while either supports a coordinator mode; Antigravity covers hosts without them.
-  assert.equal(resolveRoute("M", {}, catalog)?.provider, "codex");
+  assert.deepEqual(resolveRoute("M", {}, catalog), { provider: "claude", model: sonnet.model, effort: "high" });
+  assert.deepEqual(resolveRoute("M", {}, catalog.filter(m => m !== sonnet)), { provider: "codex", model: luna.model, effort: "low" });
   assert.deepEqual(resolveRoute("M", {}, catalog.filter(m => m.provider === "antigravity")), { provider: "antigravity", model: "gemini-pro-orchestrator", effort: null });
-  assert.equal(resolveRoute("A", {}, catalog)?.provider, "codex");
-  assert.equal(resolveRoute("B", {}, catalog)?.provider, "codex");
 });
