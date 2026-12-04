@@ -1,4 +1,4 @@
-import { eligibleProvider, type CatalogModel, type Grade, type ProviderEntry, type RouteChoice } from "../shared/dispatch";
+import { eligibleProvider, sameRoute, type CatalogModel, type Grade, type ProviderEntry, type RouteChoice } from "../shared/dispatch";
 import type { Operations } from "../shared/operations";
 import type { Translate } from "./language";
 
@@ -96,4 +96,10 @@ export function browseModels(data: ModelDirectory, grade: Grade, providerId: str
 // Seed the editor with the recommended route so it can be saved as-is when nothing is saved yet.
 export function initialRows(saved: RouteChoice[] | undefined, recommended: RouteChoice | null): RouteChoice[] {
   return saved ?? (recommended ? [recommended] : []);
+}
+
+// A pending model/effort selection replaces the primary candidate. Explicitly
+// adding a fallback commits it to rows and clears the pending selection instead.
+export function rowsToSave(rows: RouteChoice[], selection: RouteChoice | null): RouteChoice[] {
+  return selection ? [selection, ...rows.slice(1).filter(row => !sameRoute(row, selection))] : rows;
 }
