@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { browseModels, explainEmptyRoute, initialRows, savedCandidateIssue } from "../client/route-options";
-import type { CatalogModel, Grade, ProviderEntry, RouteChoice } from "../shared/dispatch";
+import { browseModels, explainEmptyRoute, initialRows, rowsToSave, savedCandidateIssue } from "../client/route-options";
+import { resolveRoute, type CatalogModel, type Grade, type ProviderEntry, type RouteChoice } from "../shared/dispatch";
 
 function provider(id: string, extra: Partial<ProviderEntry> = {}): ProviderEntry {
   return { id, label: id, included: true, available: true, status: "ready", modelCount: 1, ...extra };
@@ -108,4 +108,36 @@ test("저장된 배정이 없으면 추천 후보로 편집을 시작해 그대�
   expect(initialRows(undefined, null)).toEqual([]);
   expect(initialRows([], rec)).toEqual([]);
   expect(initialRows([rec], null)).toEqual([rec]);
+});
+
+
+test("Sonnet 선택 후 저장은 초기 Terra 대신 선택한 모델과 강도를 우선으로 보낸다", () => {
+  const terra = { provider: "codex", model: "gpt-6.1-terra", effort: "medium" };
+  const sonnet = { provider: "claude", model: "claude-sonnet-5-5", effort: "medium" };
+  const fallback = { provider: "codex", model: "gpt-6-luna", effort: "low" };
+  const rows = initialRows(undefined, terra);
+  expect(rowsToSave(rows, sonnet)).toEqual([sonnet]);
+  expect(rowsToSave([terra, fallback], sonnet)).toEqual([sonnet, fallback]);
+  expect(rowsToSave([terra, fallback, sonnet], sonnet)).toEqual([sonnet, fallback]);
+  expect(rowsToSave([sonnet, fallback], { ...sonnet, effort: "high" })).toEqual([{ ...sonnet, effort: "high" }, fallback]);
+  expect(rowsToSave([], sonnet)).toEqual([sonnet]);
+  expect(rowsToSave(rows, null)).toEqual([terra]);
+  // Add candidate clears the pending selection and preserves the primary.
+  expect(rowsToSave([...rows, sonnet], null)).toEqual([terra, sonnet]);
+  expect(rows).toEqual([terra]);
+});
+
+
+test("A 기본 Sonnet 추천과 사용량에 따른 Terra 적용을 구분하고 수동 Sonnet 저장을 우선한다", () => {
+  const sonnet = { provider: "claude", model: "claude-sonnet-5-5", effort: "medium" };
+  const terra = { provider: "codex", model: "gpt-6.1-terra", effort: "medium" };
+  const catalog = [sonnet, terra].map(row => ({ ...row, label: row.model, efforts: ["medium"], isDefault: false }));
+  const usage = [sonnet, terra].map((row, i) => ({ providerId: row.provider, label: row.provider, plan: null,
+    fetchedAt: new Date().toISOString(), status: "available" as const, balances: [],
+    windows: [{ id: "weekly", label: "Week", remainingPct: i ? 80 : 20, resetsAt: null, summary: true }] }));
+  expect(resolveRoute("A", {}, catalog)).toEqual(sonnet);
+  const effective = resolveRoute("A", {}, catalog, false, usage);
+  expect(effective).toEqual(terra);
+  const candidates = rowsToSave(initialRows(undefined, effective), sonnet);
+  expect(resolveRoute("A", { A: candidates }, catalog, false, usage)).toEqual(sonnet);
 });

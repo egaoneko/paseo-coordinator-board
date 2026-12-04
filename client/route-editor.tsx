@@ -10,7 +10,7 @@ import {
 } from "../shared/dispatch";
 import type { Operations } from "../shared/operations";
 import { Button, type Theme } from "./controls";
-import { browseModels, explainEmptyRoute, initialRows, koreanText, savedCandidateIssue } from "./route-options";
+import { browseModels, explainEmptyRoute, initialRows, koreanText, rowsToSave, savedCandidateIssue } from "./route-options";
 
 function gradeName(grade: Grade, t: Translate) {
   const names = {
@@ -58,6 +58,7 @@ export function RouteEditor({ data, theme, busy, save }: Props) {
 function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grade }) {
   const { t } = useBoardLanguage();
   const route = resolveRoute(grade, data.routing, data.catalog, false, data.usageRouting ? data.usage : undefined);
+  const defaultRoute = resolveRoute(grade, {}, data.catalog);
   const [rows, setRows] = useState<RouteChoice[]>(() => initialRows(data.routing[grade], route));
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(6);
@@ -69,6 +70,7 @@ function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grad
   const editAvailable = edit && data.catalog.some(m => m.provider === edit.provider && m.model === edit.model &&
     (edit.effort === null || m.efforts.includes(edit.effort)));
   const selection = editAvailable ? edit : route;
+  const pendingRows = rowsToSave(rows, editAvailable ? edit : null);
   const model = selection && browser.choices.find(m => m.model === selection.model && m.provider === selection.provider);
   function filter(id: string | null) {
     setProvider(id);
@@ -77,7 +79,10 @@ function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grad
   }
   return (
     <View style={{ gap: 7 }}>
-      <Text style={{ color }}>{saved ? t("저장된 배정", "Saved route") : t("추천 설정", "Recommended route")} · {routeName(route, t)}</Text>
+      <Text style={{ color }}>{t("기본 추천", "Default recommendation")} · {routeName(defaultRoute, t)}</Text>
+      <Text style={{ color }}>{saved ? t("저장된 배정", "Saved route") : t("현재 적용 모델", "Current effective model")} · {routeName(route, t)}</Text>
+      <Text style={{ color: theme.colors.foregroundMuted }}>{t("모델과 추론 강도를 선택한 뒤 저장하면 우선 모델을 바꿉니다. 예비로 쓰려면 ‘후보에 추가’를 누르세요.", "Select a model and effort, then save to replace the primary model. Use Add candidate to append a fallback.")}</Text>
+      {editAvailable && <Text style={{ color }}>{t("저장할 우선 모델", "Primary model to save")} · {routeName(edit, t)}</Text>}
       {!route && <Text style={{ color: theme.colors.foregroundMuted }}>{explainEmptyRoute(data, grade, t)}</Text>}
       {rows.map((r, i) => {
         const issue = savedCandidateIssue(data, grade, r, t);
@@ -95,6 +100,7 @@ function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grad
                   const next = [...rows];
                   [next[i - 1], next[i]] = [next[i], next[i - 1]];
                   setRows(next);
+                  setSelection(null);
                 }}
               />
             )}
@@ -102,7 +108,7 @@ function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grad
               theme={theme}
               label={t("후보 제외", "Remove candidate")}
               disabled={busy}
-              onPress={() => setRows(rows.filter((_, index) => i !== index))}
+              onPress={() => { setRows(rows.filter((_, index) => i !== index)); setSelection(null); }}
             />
           </View>
         );
@@ -131,8 +137,9 @@ function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grad
           <Button
             key={JSON.stringify([m.provider, m.model])}
             theme={theme}
-            label={m.provider + " / " + m.model + (route?.provider === m.provider && route.model === m.model
-              ? " · " + (saved ? t("적용 중", "In use") : t("추천", "Recommended")) : "")}
+            label={m.provider + " / " + m.model + (defaultRoute?.provider === m.provider && defaultRoute.model === m.model
+              ? " · " + t("추천", "Recommended") : "") + (route?.provider === m.provider && route.model === m.model
+              ? " · " + t("적용 중", "In use") : "")}
             selected={selection?.provider === m.provider && selection.model === m.model}
             onPress={() => setSelection(route?.provider === m.provider && route.model === m.model
               ? route : { provider: m.provider, model: m.model, effort: null })}
@@ -171,8 +178,8 @@ function CandidateList({ data, theme, busy, grade, save }: Props & { grade: Grad
         <Button
           theme={theme}
           label={t("배정표 저장", "Save routing")}
-          disabled={busy || JSON.stringify(rows) === JSON.stringify(data.routing[grade] ?? [])}
-          onPress={() => void save(grade, rows, data.revision)}
+          disabled={busy || JSON.stringify(pendingRows) === JSON.stringify(data.routing[grade] ?? [])}
+          onPress={() => void save(grade, pendingRows, data.revision)}
         />
         <Button
           theme={theme}
